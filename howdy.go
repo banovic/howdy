@@ -1,5 +1,5 @@
-// howdy runs commands in their own process groups (see bash.run), which only
-// Unix has. It needs bash anyway.
+// howdy runs commands in their own sessions and process groups (see
+// bash.run), which only Unix has. It needs bash anyway.
 
 //go:build unix
 
@@ -394,10 +394,16 @@ func (b bash) run(ctx context.Context, args json.RawMessage) string {
 	ctx, cancel := context.WithTimeout(ctx, b.timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "bash", "-c", a.Command)
-	// The command gets its own process group, and when ctx ends (timeout or
-	// Ctrl+C), the whole group is killed: bash and everything it started.
-	// Killing bash alone would leave its children running.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	// The command runs in a session of its own (setsid), which does two
+	// things:
+	//   - It has no controlling terminal, so a program that wants to prompt
+	//     there (sudo, ssh, git asking for a password) fails at once with an
+	//     error the model can read. With the terminal it would be stopped
+	//     (SIGTTIN) and hang until the timeout.
+	//   - It leads a process group of its own, so when ctx ends (timeout or
+	//     Ctrl+C) the whole group is killed: bash and everything it started.
+	//     Killing bash alone would leave its children running.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	// A child that left the group (setsid) can still hold the output pipe
 	// open; WaitDelay stops CombinedOutput from waiting for it.

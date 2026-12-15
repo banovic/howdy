@@ -47,6 +47,10 @@ the question: use it only in a sandbox. Each command times out after 2 minutes;
 then the command and everything it started are killed. Tool output is clipped
 to 16 KB before it goes to the model.
 
+Commands run without a terminal, so a program that prompts there (`sudo`, or
+`ssh` and `git` asking for a password) fails at once with an error instead of
+hanging until the timeout.
+
 Ctrl+C during a turn stops it (a running command is killed) and returns to
 the `>` prompt; at the prompt, Ctrl+C quits.
 

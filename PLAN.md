@@ -26,8 +26,10 @@ Design:
 - callMCP: text as is; resource_link -> "[resource: URI]"; embedded text
   resource -> its text; other content -> "[<kind> content omitted]".
 - MCP command started as `bash -c <command>` (quotes, env vars, ~ work).
-- Process groups: bash commands get Setpgid + Cancel kills -pgid (timeout and
-  Ctrl+C kill the whole tree; keep WaitDelay as backstop). MCP subprocess gets
+- Process groups: bash commands get Setsid (phase 3; was Setpgid) + Cancel
+  kills -pgid (timeout and Ctrl+C kill the whole tree; keep WaitDelay as
+  backstop). Setsid also drops the controlling terminal: sudo/ssh prompts fail
+  at once instead of SIGTTIN-hanging until timeout. MCP subprocess gets
   Setpgid so terminal Ctrl+C does not reach it.
 - MCP tool named "bash": warn on stderr, built-in wins.
 - Ctrl+C: signal.NotifyContext per turn (in ask). During a turn it cancels the
@@ -47,3 +49,6 @@ Design:
 - [x] 6. Ctrl+C cancels the turn
 - [x] 7. history trimming
 - [x] 8. README; verify: gofmt, vet, staticcheck, test -race, cross-build unix GOOSes
+
+## Phase 3
+- [x] 1. bash commands without a terminal (Setsid), test TestBashNoTerminal

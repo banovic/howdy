@@ -566,6 +566,34 @@ func TestBashInterrupted(t *testing.T) {
 	}
 }
 
+// TestBashNoTerminal checks that commands run in a session of their own,
+// without a controlling terminal: a program that prompts there (sudo) must
+// fail at once rather than hang until the timeout.
+func TestBashNoTerminal(t *testing.T) {
+	requireBash(t)
+	b := bash{out: io.Discard, yes: true, timeout: 10 * time.Second}
+	run := func(command string) string {
+		args, _ := json.Marshal(map[string]string{"command": command})
+		return b.run(t.Context(), args)
+	}
+
+	// Opening /dev/tty works only with a controlling terminal. (This tells
+	// the cases apart only when the tests themselves run in a terminal.)
+	if got := run(`: < /dev/tty && echo terminal || echo none`); !strings.HasSuffix(got, "none\n") {
+		t.Errorf("opening /dev/tty: %q, want it to fail", got)
+	}
+
+	// On Linux, field 6 of /proc/PID/stat is the session ID, which equals
+	// bash's PID only if bash leads its own session. This works without a
+	// terminal too.
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("no /proc/self/stat")
+	}
+	if got := run(`[ "$(cut -d' ' -f6 /proc/$$/stat)" = "$$" ] && echo leader || echo member`); got != "leader\n" {
+		t.Errorf("session check: %q, want bash to lead its own session", got)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // MCP tools, against a test MCP server.
 
